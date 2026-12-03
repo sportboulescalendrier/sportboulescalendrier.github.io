@@ -158,9 +158,18 @@ function analyser(rows){
     c.tel = Object.entries(tels).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
   });
   const ok = lignes.filter(l => l.statut === "ok");
+  // Calendrier précédent = concours des saisons antérieures à celle qu'on importe (une saison commence le 1er septembre)
   const today = dkey(new Date());
-  const passes = ROWS.filter(r => (r.fin || r.date) < today);
-  IMPORT = { lignes, ok, nouveaux, inconnues, passes };
+  const premiere = ok.map(l => l.row.date).sort()[0];
+  let anciens = [], saisonsAnciennes = "";
+  if (premiere){
+    const [y, m] = premiere.split("-").map(Number);
+    const debutSaison = `${m >= 9 ? y : y - 1}-09-01`;
+    anciens = ROWS.filter(r => r.date < debutSaison);
+    saisonsAnciennes = [...new Set(anciens.map(r => saisonDe([r])))].sort().join(", ");
+  }
+  const aVenir = anciens.filter(r => (r.fin || r.date) >= today).length;
+  IMPORT = { lignes, ok, nouveaux, inconnues, anciens, saisonsAnciennes, aVenir };
   return IMPORT;
 }
 
@@ -181,7 +190,11 @@ function afficherApercu(){
     ${dates.length ? `<p class="help">Du ${esc(parseD(dates[0]).toLocaleDateString("fr-FR"))} au ${esc(parseD(dates[dates.length - 1]).toLocaleDateString("fr-FR"))}.</p>` : ""}
     ${I.inconnues.length ? `<p class="help">Colonnes ignorées : ${I.inconnues.map(esc).join(", ")}.</p>` : ""}
     ${nouveauxClubs.length ? `<p class="help"><b>Nouveaux clubs</b> (ils seront créés, adresse à compléter ensuite dans l'onglet Clubs) : ${nouveauxClubs.map(c => esc(c.nom) + " (" + esc(c.dept) + ")").join(", ")}.<br>Si l'un d'eux existe déjà sous un autre nom, corrigez le nom dans le fichier pour qu'il soit reconnu.</p>` : ""}
-    ${I.passes.length ? `<label class="imp-opt"><input type="checkbox" id="impDelPast"> Supprimer aussi les ${I.passes.length} concours déjà passés (récupérables depuis l'Historique)</label>` : ""}
+    ${I.anciens.length ? `<div class="imp-choice"><b>Que faire du calendrier précédent (saison ${esc(I.saisonsAnciennes)}, ${I.anciens.length} concours) ?</b>
+      <label class="imp-opt"><input type="radio" name="impOld" value="garder" checked> Le garder : il reste visible sur le site (concours passés consultables)</label>
+      <label class="imp-opt"><input type="radio" name="impOld" value="supprimer"> Le supprimer : seule la nouvelle saison restera sur le site</label>
+      ${I.aVenir ? `<p class="help" style="margin:4px 0 0">⚠️ Attention : ${I.aVenir} de ces concours ne sont pas encore passés.</p>` : ""}
+      <p class="help" style="margin:4px 0 0">Les concours supprimés restent récupérables depuis l'Historique.</p></div>` : ""}
     <div class="row-btns"><button class="btn primary" id="impGo" ${I.ok.length ? "" : "disabled"}>📥 Importer ${I.ok.length} concours</button><button class="btn" id="impCancel">Annuler</button></div>
     <div class="imp-list">${lignes.slice(0, 400).map(l => {
       const [lab, col] = STATUT_LABEL[l.statut];
@@ -199,7 +212,8 @@ function afficherApercu(){
 /* ---------- Enregistrement ---------- */
 async function lancerImport(){
   const I = IMPORT; if (!I || !I.ok.length) return;
-  const delPast = $("impDelPast") && $("impDelPast").checked;
+  const choix = document.querySelector('input[name="impOld"]:checked');
+  const delPast = !!choix && choix.value === "supprimer";
   const btn = $("impGo"); btn.disabled = true; $("impCancel").disabled = true;
   const etape = t => btn.textContent = t;
   try {
@@ -213,9 +227,9 @@ async function lancerImport(){
       aCreer.forEach(([k, c]) => { const cl = data.find(x => x.nom === c.nom.trim() && x.dept === c.dept); if (cl) ids[k] = cl.id; });
     }
     // 2. anciens concours (optionnel)
-    if (delPast && I.passes.length){
-      etape("Suppression des concours passés…");
-      const passes = I.passes.map(r => r.id);
+    if (delPast && I.anciens.length){
+      etape("Suppression du calendrier précédent…");
+      const passes = I.anciens.map(r => r.id);
       for (let i = 0; i < passes.length; i += 100){
         const { error } = await sb.from("concours").delete().in("id", passes.slice(i, i + 100));
         if (error) throw error;
@@ -236,7 +250,7 @@ async function lancerImport(){
     }
     IMPORT = null;
     await reload();
-    $("impPreview").innerHTML = `<div class="msg ok">✅ ${rows.length} concours importés${aCreer.length ? `, ${aCreer.length} club(s) créé(s)` : ""}${delPast ? `, ${I.passes.length} concours passés supprimés` : ""}. Ils sont déjà visibles sur le site.</div>`;
+    $("impPreview").innerHTML = `<div class="msg ok">✅ ${rows.length} concours importés${aCreer.length ? `, ${aCreer.length} club(s) créé(s)` : ""}${delPast ? `, calendrier ${esc(I.saisonsAnciennes)} supprimé (${I.anciens.length} concours)` : ""}. Ils sont déjà visibles sur le site.</div>`;
     toast("✅ Import terminé", 4000);
   } catch (e){
     $("impPreview").insertAdjacentHTML("afterbegin", `<div class="msg err">❌ Import interrompu : ${esc(errText(e))}. Ce qui a déjà été enregistré apparaît dans l'Historique.</div>`);
