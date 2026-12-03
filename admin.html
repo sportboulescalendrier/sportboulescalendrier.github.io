@@ -63,6 +63,17 @@
   .sheet h3{margin:0 0 6px}
   .toast{position:fixed;top:66px;left:50%;transform:translateX(-50%);background:#1b2430;color:#fff;padding:10px 16px;border-radius:10px;font-size:.9rem;z-index:20;display:none;max-width:90vw;text-align:center}
   .hidden{display:none !important}
+  .imp-sum{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+  .imp-chip{font-size:.85rem;font-weight:700;padding:5px 10px;border-radius:999px}
+  .imp-opt{display:flex;gap:8px;align-items:center;font-size:.9rem;margin:10px 0;color:var(--ink);font-weight:500}
+  .imp-opt input{width:18px;height:18px}
+  .imp-list{margin-top:12px;max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
+  .imp-row{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-bottom:1px solid var(--line);font-size:.85rem;background:#fff}
+  .imp-row.erreur{background:#fdf1ef}.imp-row.doublon,.imp-row.double{opacity:.6}
+  .imp-n{flex:0 0 36px;color:var(--muted);font-size:.75rem;padding-top:2px}
+  .imp-main{flex:1;min-width:0}.imp-main b{display:block}.imp-main span{color:var(--muted)}
+  .imp-err{display:block;color:#a12a1b !important;font-weight:600}
+  .imp-st{flex:0 0 auto;font-weight:700;font-size:.75rem}
 </style>
 </head>
 <body>
@@ -123,7 +134,7 @@
       <button class="tab on" data-tab="tConcours">📅 Concours</button>
       <button class="tab" data-tab="tClubs">🏠 Clubs</button>
       <button class="tab" data-tab="tHist">🕓 Historique</button>
-      <button class="tab" data-tab="tSave">💾 Sauvegarde</button>
+      <button class="tab" data-tab="tSave">📥 Import</button>
     </div>
 
     <section id="tConcours">
@@ -154,7 +165,29 @@
 
     <section id="tSave" class="hidden">
       <div class="panel">
-        <h2>Copie de secours</h2>
+        <h2>Importer une saison</h2>
+        <p class="help">Pour ajouter le calendrier d'une nouvelle saison en une fois :</p>
+        <ol class="help" style="margin:0 0 10px;padding-left:20px">
+          <li>Téléchargez le <b>modèle</b> et remplissez-le dans Excel : une ligne par concours. Seules la date et le club (ou le nom de l'épreuve) sont obligatoires.</li>
+          <li>Enregistrez-le (CSV ou Excel), puis déposez-le ci-dessous. Vous pouvez aussi copier les lignes depuis Excel et les coller.</li>
+          <li>Vérifiez l'aperçu : rien n'est enregistré avant d'avoir cliqué sur « Importer ».</li>
+        </ol>
+        <p class="help">Les clubs déjà connus sont reconnus automatiquement (avec leur adresse). Les concours déjà présents sont ignorés, ce qui évite les doublons.</p>
+        <div class="row-btns">
+          <button class="btn" id="impModele">📄 Télécharger le modèle</button>
+          <button class="btn" id="impExport">📤 Exporter le calendrier actuel</button>
+        </div>
+        <div class="row-btns">
+          <label class="btn primary" style="margin:0;display:inline-block;color:#fff;font-size:.95rem">📂 Choisir un fichier (.csv ou .xlsx)<input type="file" id="impFile" accept=".csv,.txt,.xlsx,.xls,text/csv" hidden></label>
+        </div>
+        <details style="margin-top:12px"><summary class="help" style="cursor:pointer;font-weight:600">… ou coller depuis Excel</summary>
+          <textarea id="impPaste" placeholder="Sélectionnez les lignes dans Excel (avec la ligne d'en-tête), copiez, puis collez ici" style="min-height:110px;margin-top:8px"></textarea>
+          <div class="row-btns"><button class="btn" id="impPasteGo">Analyser le tableau collé</button></div>
+        </details>
+        <div id="impPreview" style="margin-top:14px"></div>
+      </div>
+      <div class="panel">
+        <h2>Copie de secours du site</h2>
         <p class="help">Toutes les modifications sont déjà enregistrées dans la base Supabase. Pensez quand même à télécharger une copie de temps en temps : la formule gratuite de Supabase ne fait pas de sauvegardes automatiques.<br>
         Déposez ensuite ce fichier sur GitHub à la place de l'ancien <code>data.json</code> (Add file → Upload files) : le site l'affichera si la base est indisponible.</p>
         <div class="row-btns"><button class="btn primary" id="dl">⬇️ Télécharger data.json</button></div>
@@ -570,7 +603,7 @@ document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
 });
 $("dl").onclick = () => {
   const clubsById = Object.fromEntries(CLUBS.map(c => [c.id, c]));
-  const out = { saison: SAISON, source: SOURCE, maj: dkey(new Date()),
+  const out = { saison: saisonDe(ROWS, typeof SAISON === "string" ? SAISON : ""), source: typeof SOURCE === "string" ? SOURCE : "", maj: dkey(new Date()),
     concours: trier(ROWS).map(r => {
       const o = { id: r.id }; COLS.forEach(k => o[k] = r.db[k]);
       if (!o.fin) o.fin = null; if (!o.club_id) o.club_id = null;
@@ -585,5 +618,6 @@ $("dl").onclick = () => {
 if (typeof VERSION === "string") $("ver").textContent = "v" + VERSION;
 boot();
 </script>
+<script src="import.js"></script>
 </body>
 </html>

@@ -121,3 +121,15 @@ async function fetchClubs(){
   if (error) throw error;
   return data.map(normClub);
 }
+
+/* Saison affichée, calculée d'après les dates : une saison va de septembre à août.
+   On prend le prochain concours à venir (ou le dernier s'il n'y en a plus). */
+function saisonDe(list, secours){
+  if (!list || !list.length) return secours || "";
+  const today = dkey(new Date());
+  const dates = list.map(c => c.date).filter(Boolean).sort();
+  const ref = dates.find(d => d >= today) || dates[dates.length - 1];
+  const [y, m] = ref.split("-").map(Number);
+  const debut = m >= 9 ? y : y - 1;
+  return `${debut}/${debut + 1}`;
+}

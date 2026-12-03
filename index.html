@@ -623,7 +623,7 @@ document.getElementById("sortBar").querySelectorAll("button").forEach(b => b.onc
 function render(){ renderFilters(); renderCalendar(); renderList(); }
 
 function showMeta(maj, secours){
-  document.getElementById("sub").textContent = `Île-de-France · Saison ${SAISON}`;
+  document.getElementById("sub").textContent = `Île-de-France · Saison ${saisonDe(DATA.concours, typeof SAISON === "string" ? SAISON : "")}`;
   const v = typeof VERSION === "string" ? `Version ${esc(VERSION)}` : "";
   const d = maj ? `Concours mis à jour le ${esc(new Date(maj).toLocaleDateString("fr-FR"))}` : "";
   document.getElementById("foot").innerHTML =
